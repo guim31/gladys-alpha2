@@ -1,177 +1,489 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "Möhlenhoff Alpha 2",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "Möhlenhoff Alpha 2 underfloor heating, locally: room temperatures, setpoints, modes, alarms.",
+    "fr": "Plancher chauffant Möhlenhoff Alpha 2 en local : températures, consignes, modes, alarmes.",
+    "de": "Möhlenhoff Alpha 2 Fußbodenheizung lokal: Raumtemperaturen, Sollwerte, Modi, Alarme.",
+    "es": "Suelo radiante Möhlenhoff Alpha 2 en local: temperaturas, consignas, modos, alarmas."
   },
   "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
-  "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
-  "transports": ["local", "cloud"],
+  "docker_image": "ghcr.io/guim31/gladys-alpha2:1.0.0",
+  "gladys_version": ">=5.2.0",
+  "cover_image": "https://raw.githubusercontent.com/guim31/gladys-alpha2/main/cover.png",
+  "categories": ["climate"],
+  "transports": ["local"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Connecting your Alpha 2 base",
+        "fr": "Connecter votre base Alpha 2",
+        "de": "Alpha-2-Basis verbinden",
+        "es": "Conectar su base Alpha 2"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "Gladys reads the Möhlenhoff Alpha 2 base (underfloor heating) on your local network, without any cloud: one device per room, and one for the base. Enter its IP address below (a fixed address in your router is best). Not affiliated with Möhlenhoff.",
+        "fr": "Gladys lit la base Möhlenhoff Alpha 2 (plancher chauffant) sur votre réseau local, sans aucun cloud : un appareil par pièce, et un pour la base. Saisissez son adresse IP ci-dessous (une adresse fixe dans votre box est préférable). Sans lien avec Möhlenhoff.",
+        "de": "Gladys liest die Möhlenhoff-Alpha-2-Basis (Fußbodenheizung) in deinem lokalen Netz, ohne Cloud: ein Gerät pro Raum und eines für die Basis. Gib unten ihre IP-Adresse ein (am besten eine feste Adresse im Router). Keine Verbindung zu Möhlenhoff.",
+        "es": "Gladys lee la base Möhlenhoff Alpha 2 (suelo radiante) en su red local, sin ninguna nube: un dispositivo por habitación y otro para la base. Introduzca su dirección IP abajo (mejor una dirección fija en su router). Sin relación con Möhlenhoff."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://github.com/guim31/gladys-alpha2/blob/main/docs/en.md",
+          "label": {
+            "en": "Setup guide",
+            "fr": "Guide d'installation",
+            "de": "Einrichtungsanleitung",
+            "es": "Guía de instalación"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "host",
+      "type": "string",
+      "label": {
+        "en": "IP address of the base",
+        "fr": "Adresse IP de la base",
+        "de": "IP-Adresse der Basis",
+        "es": "Dirección IP de la base"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
-    },
-    {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
       "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+        "en": "Your router lists it (often named \"EZR…\" or \"alpha2\").",
+        "fr": "Votre box l'affiche (souvent nommée « EZR… » ou « alpha2 »).",
+        "de": "Dein Router zeigt sie an (oft „EZR…“ oder „alpha2“ genannt).",
+        "es": "Su router la muestra (a menudo llamada «EZR…» o «alpha2»)."
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
-    },
-    {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
+      "placeholder": {
+        "en": "e.g. 192.168.1.20",
+        "fr": "ex. 192.168.1.20",
+        "de": "z. B. 192.168.1.20",
+        "es": "p. ej. 192.168.1.20"
+      },
       "required": false,
-      "default": "celsius",
+      "default": ""
+    },
+    {
+      "key": "poll_interval",
+      "type": "select",
+      "label": {
+        "en": "Refresh interval",
+        "fr": "Intervalle de rafraîchissement",
+        "de": "Aktualisierungsintervall",
+        "es": "Intervalo de actualización"
+      },
+      "description": {
+        "en": "How often the base is read. A floor heating is slow: one minute is plenty.",
+        "fr": "Fréquence de lecture de la base. Un plancher chauffant est lent : une minute suffit largement.",
+        "de": "Wie oft die Basis gelesen wird. Eine Fußbodenheizung ist träge: eine Minute reicht völlig.",
+        "es": "Frecuencia de lectura de la base. Un suelo radiante es lento: un minuto es más que suficiente."
+      },
+      "required": false,
+      "default": "60",
       "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
+        {
+          "value": "30",
+          "label": {
+            "en": "30 seconds",
+            "fr": "30 secondes",
+            "de": "30 Sekunden",
+            "es": "30 segundos"
+          }
+        },
+        {
+          "value": "60",
+          "label": {
+            "en": "1 minute",
+            "fr": "1 minute",
+            "de": "1 Minute",
+            "es": "1 minuto"
+          }
+        },
+        {
+          "value": "120",
+          "label": {
+            "en": "2 minutes",
+            "fr": "2 minutes",
+            "de": "2 Minuten",
+            "es": "2 minutos"
+          }
+        },
+        {
+          "value": "300",
+          "label": {
+            "en": "5 minutes",
+            "fr": "5 minutes",
+            "de": "5 Minuten",
+            "es": "5 minutos"
+          }
+        }
       ]
     },
     {
-      "key": "poll_frequency",
-      "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "key": "allow_control",
+      "type": "boolean",
+      "label": {
+        "en": "Allow Gladys to change the heating",
+        "fr": "Autoriser Gladys à modifier le chauffage",
+        "de": "Gladys darf die Heizung ändern",
+        "es": "Permitir que Gladys modifique la calefacción"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "Off by default: Gladys only reads. On: setpoints, modes and the clock of the base can be changed from Gladys, its scenes and the widget.",
+        "fr": "Désactivé par défaut : Gladys ne fait que lire. Activé : consignes, modes et horloge de la base se changent depuis Gladys, ses scènes et le widget.",
+        "de": "Standardmäßig aus: Gladys liest nur. An: Sollwerte, Modi und die Uhr der Basis lassen sich in Gladys, seinen Szenen und im Widget ändern.",
+        "es": "Desactivado por defecto: Gladys solo lee. Activado: consignas, modos y reloj de la base se cambian desde Gladys, sus escenas y el widget."
       },
       "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
+      "default": false
+    },
+    {
+      "key": "language",
+      "type": "select",
+      "label": {
+        "en": "Language of the device names",
+        "fr": "Langue des noms des appareils",
+        "de": "Sprache der Gerätenamen",
+        "es": "Idioma de los nombres"
+      },
+      "description": {
+        "en": "Names given to the features of new devices, the mode options, the alarm texts and the trigger messages.",
+        "fr": "Noms donnés aux fonctionnalités des nouveaux appareils, options de mode, textes des alarmes et messages des déclencheurs.",
+        "de": "Namen der Funktionen neuer Geräte, Modusoptionen, Alarmtexte und Meldungen der Auslöser.",
+        "es": "Nombres de las funciones de los nuevos dispositivos, opciones de modo, textos de alarmas y mensajes de los disparadores."
+      },
+      "required": false,
+      "default": "fr",
+      "options": [
+        {
+          "value": "en",
+          "label": {
+            "en": "English",
+            "fr": "Anglais",
+            "de": "Englisch",
+            "es": "Inglés"
+          }
+        },
+        {
+          "value": "fr",
+          "label": {
+            "en": "French",
+            "fr": "Français",
+            "de": "Französisch",
+            "es": "Francés"
+          }
+        },
+        {
+          "value": "de",
+          "label": {
+            "en": "German",
+            "fr": "Allemand",
+            "de": "Deutsch",
+            "es": "Alemán"
+          }
+        },
+        {
+          "value": "es",
+          "label": {
+            "en": "Spanish",
+            "fr": "Espagnol",
+            "de": "Spanisch",
+            "es": "Español"
+          }
+        }
+      ]
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
-      "timeout_seconds": 30
+      "key": "check",
+      "label": {
+        "en": "Check the connection",
+        "fr": "Vérifier la connexion",
+        "de": "Verbindung prüfen",
+        "es": "Comprobar la conexión"
+      },
+      "description": {
+        "en": "Reads the base now and reports its rooms and alarms.",
+        "fr": "Lit la base maintenant et indique ses pièces et ses alarmes.",
+        "de": "Liest die Basis jetzt und zeigt ihre Räume und Alarme.",
+        "es": "Lee la base ahora e indica sus habitaciones y alarmas."
+      },
+      "timeout_seconds": 60
     },
     {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
+      "key": "sync_time",
+      "label": {
+        "en": "Set the clock of the base",
+        "fr": "Régler l'horloge de la base",
+        "de": "Uhr der Basis stellen",
+        "es": "Ajustar el reloj de la base"
+      },
+      "description": {
+        "en": "Sets the clock of the base to the time of Gladys: the weekly program follows it.",
+        "fr": "Règle l'horloge de la base sur l'heure de Gladys : le programme hebdomadaire la suit.",
+        "de": "Stellt die Uhr der Basis auf die Zeit von Gladys: das Wochenprogramm folgt ihr.",
+        "es": "Ajusta el reloj de la base a la hora de Gladys: el programa semanal la sigue."
+      },
+      "timeout_seconds": 60
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "alarm_raised",
+      "label": {
+        "en": "Alarm on the Alpha 2 base",
+        "fr": "Alarme de la base Alpha 2",
+        "de": "Alarm der Alpha-2-Basis",
+        "es": "Alarma de la base Alpha 2"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "A new alarm: a room unit stopped answering, a battery is low, the base reports an error or no longer answers. Once per alarm.",
+        "fr": "Une nouvelle alarme : un thermostat d'ambiance ne répond plus, une pile est faible, la base signale une erreur ou ne répond plus. Une fois par alarme.",
+        "de": "Ein neuer Alarm: ein Raumbediengerät antwortet nicht mehr, eine Batterie ist schwach, die Basis meldet einen Fehler oder antwortet nicht mehr. Einmal pro Alarm.",
+        "es": "Una nueva alarma: una unidad de ambiente dejó de responder, una batería está baja, la base indica un error o ya no responde. Una vez por alarma."
       },
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
+          "label": {
+            "en": "Room or base",
+            "fr": "Pièce ou base",
+            "de": "Raum oder Basis",
+            "es": "Habitación o base"
+          },
+          "description": {
+            "en": "A room: the alarms of its room units. The base: its own alarms (error, not answering). Empty: all.",
+            "fr": "Une pièce : les alarmes de ses thermostats d'ambiance. La base : ses propres alarmes (erreur, injoignable). Vide : toutes.",
+            "de": "Ein Raum: die Alarme seiner Raumbediengeräte. Die Basis: ihre eigenen Alarme (Fehler, antwortet nicht). Leer: alle.",
+            "es": "Una habitación: las alarmas de sus unidades de ambiente. La base: sus propias alarmas (error, sin respuesta). Vacío: todas."
+          }
         },
         {
-          "key": "target",
+          "key": "kind",
           "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
+          "label": {
+            "en": "Alarm",
+            "fr": "Alarme",
+            "de": "Alarm",
+            "es": "Alarma"
+          },
+          "description": {
+            "en": "Leave empty for all.",
+            "fr": "Laissez vide pour tout.",
+            "de": "Leer lassen für alles.",
+            "es": "Déjelo vacío para todo."
+          },
           "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
+            {
+              "value": "room_unit",
+              "label": {
+                "en": "Room unit not answering",
+                "fr": "Thermostat d'ambiance muet",
+                "de": "Raumbediengerät antwortet nicht",
+                "es": "Unidad de ambiente sin respuesta"
+              }
+            },
+            {
+              "value": "battery",
+              "label": {
+                "en": "Low battery",
+                "fr": "Pile faible",
+                "de": "Batterie schwach",
+                "es": "Batería baja"
+              }
+            },
+            {
+              "value": "base_error",
+              "label": {
+                "en": "Error on the base",
+                "fr": "Erreur de la base",
+                "de": "Fehler an der Basis",
+                "es": "Error en la base"
+              }
+            },
+            {
+              "value": "unreachable",
+              "label": {
+                "en": "Base not answering",
+                "fr": "Base injoignable",
+                "de": "Basis antwortet nicht",
+                "es": "Base sin respuesta"
+              }
+            }
           ]
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "kind",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Alarm (room_unit, battery…)",
+            "fr": "Alarme (room_unit, battery…)",
+            "de": "Alarm (room_unit, battery…)",
+            "es": "Alarma (room_unit, battery…)"
+          }
+        },
+        {
+          "key": "room",
+          "type": "string",
+          "label": {
+            "en": "Room",
+            "fr": "Pièce",
+            "de": "Raum",
+            "es": "Habitación"
+          }
+        },
+        {
+          "key": "message",
+          "type": "string",
+          "label": {
+            "en": "Ready-made message",
+            "fr": "Message prêt à envoyer",
+            "de": "Fertige Meldung",
+            "es": "Mensaje listo"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "set_all_rooms_mode",
+      "label": {
+        "en": "Set the mode of every room",
+        "fr": "Changer le mode de toutes les pièces",
+        "de": "Modus aller Räume ändern",
+        "es": "Cambiar el modo de todas las habitaciones"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Puts every room of the Alpha 2 base in auto (weekly program), day or night, in one step.",
+        "fr": "Met toutes les pièces de la base Alpha 2 en auto (programme hebdomadaire), jour ou nuit, en une fois.",
+        "de": "Stellt alle Räume der Alpha-2-Basis in einem Schritt auf Auto (Wochenprogramm), Tag oder Nacht.",
+        "es": "Pone todas las habitaciones de la base Alpha 2 en auto (programa semanal), día o noche, de una vez."
+      },
+      "timeout_seconds": 60,
       "fields": [
         {
-          "key": "device",
+          "key": "mode",
           "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
+          "required": true,
+          "label": {
+            "en": "Mode",
+            "fr": "Mode",
+            "de": "Modus",
+            "es": "Modo"
+          },
+          "options": [
+            {
+              "value": "auto",
+              "label": {
+                "en": "Auto (weekly program)",
+                "fr": "Auto (programme hebdomadaire)",
+                "de": "Auto (Wochenprogramm)",
+                "es": "Auto (programa semanal)"
+              }
+            },
+            {
+              "value": "day",
+              "label": {
+                "en": "Day",
+                "fr": "Jour",
+                "de": "Tag",
+                "es": "Día"
+              }
+            },
+            {
+              "value": "night",
+              "label": {
+                "en": "Night",
+                "fr": "Nuit",
+                "de": "Nacht",
+                "es": "Noche"
+              }
+            }
+          ]
         }
       ],
       "outputs": [
         {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "key": "rooms",
+          "type": "number",
+          "label": {
+            "en": "Rooms changed",
+            "fr": "Pièces modifiées",
+            "de": "Geänderte Räume",
+            "es": "Habitaciones cambiadas"
+          }
         }
       ]
+    },
+    {
+      "key": "sync_time",
+      "label": {
+        "en": "Set the clock of the base",
+        "fr": "Régler l'horloge de la base",
+        "de": "Uhr der Basis stellen",
+        "es": "Ajustar el reloj de la base"
+      },
+      "description": {
+        "en": "Sets the clock of the Alpha 2 base to the time of Gladys (after a power cut, or at the change to summer time).",
+        "fr": "Règle l'horloge de la base Alpha 2 sur l'heure de Gladys (après une coupure de courant, ou au passage à l'heure d'été).",
+        "de": "Stellt die Uhr der Alpha-2-Basis auf die Zeit von Gladys (nach einem Stromausfall oder bei der Zeitumstellung).",
+        "es": "Ajusta el reloj de la base Alpha 2 a la hora de Gladys (tras un corte de luz o en el cambio de hora)."
+      },
+      "timeout_seconds": 60
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "overview",
+      "label": {
+        "en": "Alpha 2 rooms",
+        "fr": "Pièces Alpha 2",
+        "de": "Alpha-2-Räume",
+        "es": "Habitaciones Alpha 2"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "Every room on one card: temperature, setpoint, mode, heating, alarms.",
+        "fr": "Toutes les pièces sur une carte : température, consigne, mode, chauffe, alarmes.",
+        "de": "Alle Räume auf einer Karte: Temperatur, Sollwert, Modus, Heizen, Alarme.",
+        "es": "Todas las habitaciones en una tarjeta: temperatura, consigna, modo, calefacción, alarmas."
+      },
+      "icon": "thermometer",
+      "settings": [
+        {
+          "key": "show_alarms",
+          "type": "boolean",
+          "label": {
+            "en": "Show the alarms",
+            "fr": "Afficher les alarmes",
+            "de": "Alarme zeigen",
+            "es": "Mostrar las alarmas"
+          },
+          "required": false,
+          "default": true
+        },
+        {
+          "key": "show_mode_buttons",
+          "type": "boolean",
+          "label": {
+            "en": "Show the buttons for every room",
+            "fr": "Afficher les boutons pour toutes les pièces",
+            "de": "Tasten für alle Räume zeigen",
+            "es": "Mostrar los botones para todas las habitaciones"
+          },
+          "required": false,
+          "default": false
+        }
+      ],
+      "action_timeout_seconds": 60
     }
   ]
 }

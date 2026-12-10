@@ -1,41 +1,37 @@
 // -----------------------------------------------------------------------------
-// Scene actions (SDK v0.14+, Gladys 5.1+).
+// Scene action handlers (manifest `scene_actions`, Gladys 5.1+).
 //
-// A scene action is an OPERATION a scene author places in a scene, with
-// parameters and a result: "identify this device", "take a snapshot", "clean
-// these rooms". Each one is declared in the manifest `scene_actions` field
-// (key, label, `fields` in the config_schema grammar, scalar `outputs`) and
-// handled here, keyed by that same `key`; index.js registers every entry with
-// `gladys.onSceneAction(key, ...)`.
+// The setpoint and the mode of one room are already Gladys scene actions on
+// the device features. What they cannot do in one step: put every room of
+// the base in one mode (leaving for the weekend: night everywhere; back:
+// auto), and set the clock of the base, which drifts without the cloud
+// (Home Assistant has a "Sync time" button for it).
 //
-// Scene TRIGGERS are the other direction ("this happened"): they are fired by
-// the device that observes the event, see src/devices/motionSensor.js.
-//
-// The rules that matter:
-//   - `fields` arrive RESOLVED: scene variables substituted, defaults applied,
-//     validated by the core; a `"source": "devices"` field is the chosen
-//     device external_id;
-//   - resolve an object of the declared `outputs` (scalars only), readable by
-//     the following actions of the scene, or `undefined` for none. Keys not
-//     declared in the manifest are dropped by the core;
-//   - throwing fails THIS action only: the scene logs it and continues. A
-//     scene action is never a condition: return an output and let the scene
-//     author gate on it;
-//   - never fire a scene event as a consequence of a received action: a scene
-//     bound to that event would loop through the integration.
+// The trigger (`alarm_raised`) is fired by the hub (src/hub.js).
 // -----------------------------------------------------------------------------
 
-import { createLogger } from '@gladysassistant/integration-sdk';
-import { signalDevice } from './devices/index.js';
+import { AREA_MODE, MODE_KEYS } from './devices.js';
+import { ActionFailure, ERRORS } from './texts.js';
 
-const logger = createLogger({ name: 'scenes' });
+export const ACTIONS = { ALL_MODE: 'set_all_rooms_mode', SYNC_TIME: 'sync_time' };
+// Values of the `mode` field (permanent): auto, day, night.
+export const MODE_VALUES = Object.values(MODE_KEYS);
+
+export const modeOf = (key) => {
+  const entry = Object.entries(MODE_KEYS).find(([, value]) => value === key);
+  return entry ? Number(entry[0]) : undefined;
+};
 
 export const SCENE_ACTIONS = {
-  // The ack is awaited under the action's `timeout_seconds` (15 s in the
-  // manifest), counted from the moment the scene reaches the action.
-  async identify_device(gladys, { fields, config }) {
-    logger.info(`Scene action identify_device <- ${fields.device}`);
-    const signalled = await signalDevice(gladys, fields.device, config);
-    return { signalled };
+  async [ACTIONS.ALL_MODE](hub, { fields }) {
+    const mode = modeOf(fields?.mode);
+    if (!Object.values(AREA_MODE).includes(mode)) {
+      throw new ActionFailure(ERRORS.invalidValue);
+    }
+    const rooms = await hub.setAllModes(mode);
+    return { rooms };
+  },
+  async [ACTIONS.SYNC_TIME](hub) {
+    await hub.syncTime();
   },
 };

@@ -30,6 +30,13 @@ Gladys before reporting a problem.
 
 In scope: the code of this repository and the Docker image it publishes.
 
+The integration stores nothing under `/data` and holds no secret: the Alpha 2
+base has no authentication. It only talks to the address of the base typed in
+its configuration (HTTP on your local network: `GET /data/static.xml`, and
+`POST /data/changes.xml` for the setpoints, modes and clock, only when
+"Allow Gladys to change the heating" is on) and to Gladys. Anyone on your
+local network can do the same with the base: keep it on a trusted network.
+
 Out of scope: Gladys Assistant itself (see its
 [security policy](https://github.com/GladysAssistant/Gladys/security/policy)),
-and the third-party services and devices the integration talks to.
+and the Alpha 2 base, its firmware and the Möhlenhoff cloud.

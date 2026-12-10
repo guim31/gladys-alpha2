@@ -31,16 +31,22 @@ pushing.
 ## Architecture
 
 ```
-index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
+index.js                          SDK wiring only (registerHandlers, shutdown)
+src/app.js                        every SDK handler, shared by index.js and the tests
+src/hub.js                        the base: timer reads, devices, states, alarms, commands
+src/alpha2/client.js              HTTP client of the base (static.xml, changes.xml), parser
+src/alpha2/xml.js                 small XML reader (no dependency)
+src/devices.js                    Gladys devices of a room and of the base, their states
+src/texts.js                      messages in en/fr/de/es (errors, alarms, reports)
 src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
+src/widgets.js                    `overview` dashboard widget
 src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
+src/problems.js                   one log line per failure and per recovery
 gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
-test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
+docs/{en,fr,de,es}.md             user documentation, re-hosted by Gladys (mandatory)
+test/                             node --test, SDK fake Gladys + fake base over HTTP
+test/fixtures/alpha2/             real static.xml documents (moehlenhoff-alpha2 tests, anonymized)
+tools/fake-alpha2.mjs             fake base on the network (manual and Docker tests)
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```
 
@@ -78,8 +84,8 @@ test/                             node --test, against the SDK's fake Gladys (in
   `type: "provider"`: 5.1.0). `test/manifest.test.js` ties the manifest to the
   code (defaults, action, scene and widget handlers): change both sides
   together.
-- **User-facing text** is bilingual (English and French): action messages,
-  manifest texts, and `docs/en.md` / `docs/fr.md`, kept in sync.
+- **User-facing text** is in English, French, German and Spanish: action
+  messages, manifest texts, and `docs/{en,fr,de,es}.md`, kept in sync.
 - **Style.** Prettier formats, ESLint catches mistakes. Comments explain why,
   in English. Tests never touch the network.
 
@@ -259,3 +265,37 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
 - Docs `en`, `fr`, `de`, `es` avec les mêmes sections.
 - Chauffe, ouverture, sécurité : ne rien rendre pilotable « comme un thermostat » ou par un assistant
   vocal quand une erreur serait dangereuse (leçon d'OctoPrint).
+
+## Möhlenhoff Alpha 2 (cette intégration)
+
+- **API locale** de la base (EZRCTRL1), sans authentification : `GET /data/static.xml` donne tout (zones
+  `HEATAREA`, sorties `HEATCTRL`, thermostats d'ambiance `IODEVICE`) ; `POST /data/changes.xml` reçoit
+  `<Devices><Device><ID>…</ID><HEATAREA nr="N">…</HEATAREA></Device></Devices>`. Octets et type
+  `application/octet-stream` comme la bibliothèque moehlenhoff-alpha2 (aiohttp), éprouvée sur de vraies
+  bases. Une requête à la fois (file dans le client), une seconde tentative après un échec.
+- La base écrit des **commentaires `<!-- XML-BUF: Out of Memory! -->` au milieu d'un élément** quand son
+  tampon sature (fixture `six-rooms`) : le lecteur XML les ignore, ne pas le remplacer par un parseur strict.
+- **Mode** : `HEATAREA_MODE` 0 auto / 1 jour / 2 nuit → `thermostat/preset` de Gladys (SCHEDULE 0, COMFORT 5,
+  NIGHT 4) avec `supported_options` (5.2.0+). Consigne : comme Home Assistant, en jour/nuit `T_HEAT_DAY` /
+  `T_HEAT_NIGHT` (ou `T_COOL_*` si `COOLING`) changent avec `T_TARGET` ; en auto, `T_TARGET` seul (jusqu'au
+  prochain créneau du programme). Le passage en jour/nuit applique la consigne de ce mode.
+- **Fonctionnement** = `HEATCTRL_STATE` d'une sortie de la zone (demande de chaleur, comme HA) ; une vanne
+  (`input/binary`) = `ACTOR` (sortie alimentée, PWM : bascule toutes les quelques minutes). `ACTOR_PERCENT`
+  (firmwares récents) n'est pas publié : aucune catégorie de pourcentage générique dans Gladys.
+- Une zone non configurée lit 0.0 partout (`T_TARGET_MAX` 0) et une zone dont le thermostat d'ambiance a
+  `IODEVICE_COMERROR` garde une température périmée : rien n'est publié pour elles, plage 5–30 °C par défaut.
+- Identifiants : `room:<ID de la base>-<nr de zone>`, `base:<ID>` ; vannes `valve-<nr HEATCTRL>` et piles
+  `battery-low-<nr IODEVICE>` sous l'appareil de la pièce (une sortie réaffectée à une autre zone change
+  d'identifiant complet, pas de 409).
+- **Alarmes** : thermostat muet (`IODEVICE_COMERROR`), pile (`BATTERY` 0/1), `ERRORCOUNT` > 0, base
+  injoignable (3 lectures). Le déclencheur `alarm_raised` part pour une alarme nouvelle, pas pour celles
+  présentes à la première lecture. Sémantique exacte d'`ERRORCOUNT` et de `IODEVICE_TYPE` inconnues
+  (pas de doc publique) : hypothèses à confirmer par un utilisateur.
+- Le mode rafraîchissement (`COOLING`, exige le relais en fonction 1), les vacances et le programme ne sont
+  pas pilotés : risque de condensation pour le premier, API non documentée pour les autres.
+- Développée **sans le matériel** : le faux serveur (`test/helpers/fakeBase.js`) édite le XML par
+  expressions régulières, sans le lecteur de l'intégration, pour ne pas tester le code avec lui-même.
+- **Le cœur n'attend que 5 s la réponse à une commande d'appareil** (`COMMAND_TIMEOUT_MS`, 5.2/5.3) : une
+  commande `onSetValue` part du dernier état lu (pas de relecture avant), en une seule tentative, et n'est
+  jamais envoyée après 4 s (budget du client, file comprise) ; une relecture suit 3 s après pour afficher
+  ce que la base a appliqué. Sans quoi Gladys affiche un échec et la base change quand même.
