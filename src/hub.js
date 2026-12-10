@@ -584,7 +584,7 @@ export class Alpha2Hub {
       }
       // Built on the last read (one interval old at most), without reading
       // again: the command must reach the base within the 5 s Gladys waits.
-      const options = { base: this.base, budgetMs: this.timings.commandBudgetMs };
+      const options = { base: this.base, budgetMs: this.timings.commandBudgetMs, publish: false };
       if (feature?.external_id === ids.feature(ROOM_KEYS.TARGET)) {
         await this.setTarget(area.nr, Number(value), options);
       } else if (feature?.external_id === ids.feature(ROOM_KEYS.PRESET)) {
@@ -596,6 +596,8 @@ export class Alpha2Hub {
       } else {
         throw new ActionFailure(ERRORS.invalidValue);
       }
+      // Not awaited: the answer to Gladys must not wait for the publication.
+      this.track(this.publishStates());
       this.confirmLater();
     } catch (err) {
       // Put the real value back on the screen of the user.
@@ -633,7 +635,7 @@ export class Alpha2Hub {
    * setpoint of that mode is changed with it (T_HEAT_DAY…), so it stays; in
    * auto it holds until the next switch of the weekly program.
    */
-  async setTarget(nr, requested, { base: given, budgetMs } = {}) {
+  async setTarget(nr, requested, { base: given, budgetMs, publish = true } = {}) {
     const base = given ?? (await this.freshBase());
     const area = this.freshArea(base, nr);
     const range = rangeOf(area);
@@ -657,7 +659,9 @@ export class Alpha2Hub {
       area[FIELD_KEYS[field]] = value;
     }
     logger.info(`${roomLabel(area)}: setpoint set to ${formatDecimal(value)} °C`);
-    await this.publishStates();
+    if (publish) {
+      await this.publishStates();
+    }
   }
 
   modeField(base, mode) {
