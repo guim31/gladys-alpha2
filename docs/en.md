@@ -1,61 +1,143 @@
-# Demo Devices Template
+# Möhlenhoff Alpha 2
 
-This is the user documentation of the integration. Gladys re-hosts this file
-and shows a permanent **Documentation** link to it in the Configuration screen
-(in the user's language, with English as the fallback) — it is when
-configuring that the user needs it most. Keep the short onboarding hints in
-the `section` blocks of the manifest `config_schema`; put the long
-step-by-step (screenshots, troubleshooting…) here.
+This integration connects Gladys to a **Möhlenhoff Alpha 2** base, the
+controller of an underfloor heating (EZR base, room control units and
+thermal actuators), over your local network: no cloud, no account.
+
+> **Developed without the hardware: feedback welcome.** It follows the local
+> API used by the Home Assistant integration and the moehlenhoff-alpha2
+> library, and was tested against a faithful simulation built from real
+> answers of Alpha 2 bases. Tell us how it works with yours on
+> [GitHub](https://github.com/guim31/gladys-alpha2/issues).
+
+Not affiliated with Möhlenhoff GmbH.
 
 ## What you get
 
-Six demo devices show up after installation: a weather station (real data
-from Open-Meteo), a switch, a dimmable light, a smart plug with power
-metering, a motion sensor and a camera.
+### Rooms
+
+One device per heating area (room) of the base, named after the room
+(`Living room (Alpha 2)`):
+
+- **Temperature**: the room temperature;
+- **Setpoint**: the target temperature, adjustable by steps of 0.2 °C within
+  the limits set on the base (5 to 30 °C usually);
+- **Mode**: **Auto** (the weekly program of the base), **Day** or **Night**,
+  shown by Gladys as Schedule, Comfort and Night;
+- **Running**: whether the room asks for heat now (or cooling, on a base in
+  cooling mode);
+- **Valve 1**, **Valve 2**…: one per actuator output of the room, on when
+  the output is powered (valve open);
+- **Low battery**: one per room control unit of the room.
+
+A room whose room unit no longer answers keeps its devices, but no
+temperature is published until the unit is back.
+
+### The base
+
+One device for the base itself:
+
+- **Alarm**: on while at least one alarm is active;
+- **Alarm details**: the active alarms in plain words, or "No alarm".
+
+The alarms are **Room unit not answering** (radio link lost), **Low
+battery** (weak or empty), **Error on the base** (the base counts errors)
+and **Base not answering** (three reads in a row failed).
+
+## Requirements
+
+- An Alpha 2 base connected to your network by its Ethernet port, with a
+  fixed IP address (a DHCP reservation in your router is best).
+- Gladys 5.2 or later.
 
 ## Configuration
 
-1. Open the **Configuration** tab of the integration.
-2. Set the **latitude** and **longitude** the demo weather station should
-   observe (they default to Paris), and pick your temperature unit.
-   The **refresh interval** sets how often the weather station and the
-   plug's power are read: every 5 minutes by default, every minute at most.
-3. Save: the devices appear in the **Discovery** tab, ready to be added.
-
-The **Prefer the local connection** toggle drives the demo plug: it reports
-the channel it actually uses as a badge (local or cloud), with an orange dot
-when it runs degraded (local refused, cloud fallback).
+1. Install the integration: **Integrations → Install from GitHub**, address
+   `https://github.com/guim31/gladys-alpha2`.
+2. In the **Configuration** tab, enter the **IP address of the base**. Your
+   router lists it, often under a name starting with `EZR`.
+3. **Refresh interval**: how often the base is read, one minute by default.
+   A floor heating reacts in hours: there is no point in reading it faster.
+4. **Allow Gladys to change the heating**: off by default, Gladys only
+   reads. Turn it on to change setpoints and modes from Gladys, its scenes
+   and the widget, and to set the clock of the base.
+5. **Language of the device names**: the language of the feature names, the
+   mode options and the alarm texts (French by default). Names are given
+   when a device is added: change it before adding the devices.
+6. Save, then add the base and the rooms you want from the **Discovery**
+   tab.
 
 ## Actions
 
-- **Test the weather provider** — performs a live request to Open-Meteo and
-  shows the current temperature and humidity under the button.
-- **Identify a device** — pick one of your devices in the list and it will
-  signal itself (the demo light "blinks" in the logs).
+- **Check the connection**: reads the base now and reports its name, its
+  rooms, its firmware and its alarms.
+- **Set the clock of the base**: sets the clock of the base to the time of
+  Gladys. The weekly program follows that clock, which drifts after a power
+  cut when the base has no internet access.
+
+Setpoint and mode changes take effect at once on the base. In **Auto**, a
+new setpoint holds until the next switch of the weekly program; in **Day**
+or **Night**, it becomes the day or night setpoint of the room, as on the
+room unit.
 
 ## Scenes
 
 The integration adds its own cards to the scene editor (Gladys 5.1 or
 later), under the **Integrations** category:
 
-- **Motion detected** (trigger) — starts the scene when a demo motion sensor
-  sees something move. Optionally pick the sensor and what moved (person,
-  animal); left empty, any detection matches. The following actions can
-  read what moved with `{{triggerEvent.data.target}}`.
-- **Identify a device** (action) — makes the chosen device signal itself.
-  It returns whether the device could signal itself, so the following
-  actions can depend on it.
+- **Alarm on the Alpha 2 base** (trigger): a new alarm, once per alarm. Pick
+  a room (or the base) and the kinds of alarms, or leave them empty for all.
+  The following actions can use `{{triggerEvent.data.message}}` (a
+  ready-made message), `{{triggerEvent.data.room}}` and
+  `{{triggerEvent.data.kind}}` (`room_unit`, `battery`, `base_error`,
+  `unreachable`). Alarms already there when the integration starts are
+  shown on the base device, not fired.
+- **Set the mode of every room** (action): every room of the base in Auto,
+  Day or Night in one step: Night when you leave for the weekend, Auto when
+  you come back. It returns the number of rooms.
+- **Set the clock of the base** (action): the same as the action above, for
+  example once a week or after the change to summer time.
+
+The setpoint and the mode of one room are the usual "Control a device"
+actions of Gladys. The actions need **Allow Gladys to change the heating**.
 
 ## Dashboard
 
-Add the **Demo status** widget to a dashboard: it shows the live
-temperature of the weather station and the power of the office plug, the
-connection the plug currently uses (orange when degraded) and the observed
-location. Its **Identify the light** button makes the demo light signal
-itself.
+Add the **Alpha 2 rooms** widget: every room on one card, with the room
+temperature, the setpoint, the mode when it is not Auto, and a colored dot
+while the room asks for heat; then the active alarms.
+
+- **Show the alarms**: on by default.
+- **Show the buttons for every room**: off by default. Three buttons put
+  every room in Auto, Day or Night; the current choice shows a check icon.
+  They only show when control is allowed.
+
+## Limits
+
+- The cooling mode of the base, its vacation mode, its weekly program and
+  its installer settings are not changed by Gladys: use the room units or
+  the Alpha 2 app for those.
+- The valve opening in percent, given by recent firmwares, is not
+  published: Gladys has no generic percentage sensor.
+- The base has no authentication and serves one request at a time: the
+  integration reads it as a whole, once per interval.
 
 ## Troubleshooting
 
-The integration logs everything it does: check the integration logs from the
-Gladys UI (or `docker logs` on the host) with `LOG_LEVEL=debug` for the full
-detail.
+- "The Alpha 2 base does not answer": check its IP address, its network
+  cable, and open `http://<address>/data/static.xml` in a browser on the
+  same network: it must show an XML document.
+- Nothing changes when you move a setpoint: check that **Allow Gladys to
+  change the heating** is on, and that the setpoint is not locked on the
+  base.
+- The integration logs are in **Integrations → Möhlenhoff Alpha 2 →
+  Logs**; set `LOG_LEVEL=debug` for every read.
+
+## Credits
+
+Built on the work of the
+[Home Assistant integration](https://www.home-assistant.io/integrations/moehlenhoff_alpha2/)
+(Apache 2.0) and of the
+[moehlenhoff-alpha2](https://github.com/j-a-n/python-moehlenhoff-alpha2)
+library by Jan Schneider, whose real base documents are used as test
+fixtures.
