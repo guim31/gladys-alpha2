@@ -295,3 +295,7 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
   pas pilotés : risque de condensation pour le premier, API non documentée pour les autres.
 - Développée **sans le matériel** : le faux serveur (`test/helpers/fakeBase.js`) édite le XML par
   expressions régulières, sans le lecteur de l'intégration, pour ne pas tester le code avec lui-même.
+- **Le cœur n'attend que 5 s la réponse à une commande d'appareil** (`COMMAND_TIMEOUT_MS`, 5.2/5.3) : une
+  commande `onSetValue` part du dernier état lu (pas de relecture avant), en une seule tentative, et n'est
+  jamais envoyée après 4 s (budget du client, file comprise) ; une relecture suit 3 s après pour afficher
+  ce que la base a appliqué. Sans quoi Gladys affiche un échec et la base change quand même.

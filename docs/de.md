@@ -90,8 +90,9 @@ Die Integration fügt dem Szenen-Editor eigene Karten hinzu (Gladys 5.1 oder
 neuer), in der Kategorie **Integrationen**:
 
 - **Alarm der Alpha-2-Basis** (Auslöser): ein neuer Alarm, einmal pro Alarm.
-  Wähle einen Raum (oder die Basis) und die Alarmarten, oder lass sie leer
-  für alle. Die folgenden Aktionen können `{{triggerEvent.data.message}}`
+  Wähle einen Raum (die Alarme seiner Raumbediengeräte) oder die Basis
+  (ihre eigenen Alarme: Fehler, antwortet nicht) und die Alarmarten; lass sie
+  leer für alle. Die folgenden Aktionen können `{{triggerEvent.data.message}}`
   (eine fertige Meldung), `{{triggerEvent.data.room}}` und
   `{{triggerEvent.data.kind}}` (`room_unit`, `battery`, `base_error`,
   `unreachable`) nutzen. Alarme, die beim Start der Integration schon da

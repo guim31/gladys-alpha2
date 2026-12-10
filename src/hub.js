@@ -50,6 +50,11 @@ const DEFAULT_TIMINGS = {
   offlineAfter: 3,
   // An unchanged value is sent again this often ("no recent value" otherwise).
   heartbeatMs: 6 * 3600_000,
+  // A command of a device feature must be sent within this time: Gladys
+  // waits 5 s for its answer (COMMAND_TIMEOUT_MS).
+  commandBudgetMs: 4000,
+  // The base is read again this long after a command, to show what it applied.
+  confirmMs: 3000,
 };
 
 // The setpoint fields of the base, and their names in the parsed model.
@@ -132,6 +137,7 @@ export class Alpha2Hub {
     this.published = null;
     this.reading = null;
     this.timer = null;
+    this.confirmTimer = null;
     this.pending = new Set();
     this.problems = new ProblemLog(logger);
     this.lastConnection = null;
@@ -181,7 +187,14 @@ export class Alpha2Hub {
     }
     this.gladys.forgetPublishedStates();
     this.published = null;
+    // Gladys keeps the connection status in memory only: send it again.
+    this.lastConnection = null;
     await this.updateConnection();
+    // A read of the previous address still running drops its result: wait
+    // for it, then read the new one.
+    if (this.reading) {
+      await this.reading;
+    }
     await this.refresh();
   }
 
@@ -189,6 +202,10 @@ export class Alpha2Hub {
     if (this.timer) {
       clearInterval(this.timer);
       this.timer = null;
+    }
+    if (this.confirmTimer) {
+      clearTimeout(this.confirmTimer);
+      this.confirmTimer = null;
     }
     await this.idle();
   }
@@ -397,8 +414,20 @@ export class Alpha2Hub {
   // --- Alarms ------------------------------------------------------------------
 
   /** The alarms read from the base replace the previous ones (the base one stays). */
-  updateAlarms(current) {
+  updateAlarms(read) {
     const known = this.alarmsKnown;
+    // A unit out of radio range says nothing of its battery: a battery alarm
+    // already raised stays (a weak battery often loses the link), instead of
+    // ending and firing again when the unit is back.
+    const lost = new Set(
+      read.filter((alarm) => alarm.kind === 'room_unit').map((alarm) => alarm.nr),
+    );
+    const current = [
+      ...read,
+      ...[...this.alarms.values()].filter(
+        (alarm) => alarm.kind === 'battery' && lost.has(alarm.nr),
+      ),
+    ];
     const keys = new Set(current.map((alarm) => alarm.key));
     for (const key of [...this.alarms.keys()]) {
       if (key !== 'unreachable' && !keys.has(key)) {
@@ -532,9 +561,9 @@ export class Alpha2Hub {
     return this.base;
   }
 
-  async send(values, area) {
+  async send(values, area, { budgetMs } = {}) {
     try {
-      await this.client.setHeatArea(this.base.id, area.nr, values);
+      await this.client.setHeatArea(this.base.id, area.nr, values, { budgetMs });
     } catch (err) {
       logger.warn(`${roomLabel(area)}: command lost (${err.message})`);
       throw new ActionFailure(ERRORS.unreachable);
@@ -543,33 +572,52 @@ export class Alpha2Hub {
 
   /** onSetValue: a feature of a room changed in Gladys. */
   async setValue(device, feature, value) {
-    this.assertControl();
-    if (!this.base) {
-      throw new ActionFailure(ERRORS.noBase);
-    }
     const area = this.resolveArea(device?.external_id);
-    if (!area) {
-      throw new ActionFailure(ERRORS.unknownDevice);
-    }
-    const ids = roomIds(this.gladys, this.base.id, area.nr);
+    const ids = area ? roomIds(this.gladys, this.base.id, area.nr) : null;
     try {
+      this.assertControl();
+      if (!this.base || this.reachable === false) {
+        throw new ActionFailure(this.base ? ERRORS.unreachable : ERRORS.noBase);
+      }
+      if (!area) {
+        throw new ActionFailure(ERRORS.unknownDevice);
+      }
+      // Built on the last read (one interval old at most), without reading
+      // again: the command must reach the base within the 5 s Gladys waits.
+      const options = { base: this.base, budgetMs: this.timings.commandBudgetMs };
       if (feature?.external_id === ids.feature(ROOM_KEYS.TARGET)) {
-        await this.setTarget(area.nr, Number(value));
+        await this.setTarget(area.nr, Number(value), options);
       } else if (feature?.external_id === ids.feature(ROOM_KEYS.PRESET)) {
         const mode = presetToMode(Number(value));
         if (mode === undefined) {
           throw new ActionFailure(ERRORS.invalidValue);
         }
-        await this.setMode(area.nr, mode);
+        await this.setMode(area.nr, mode, options);
       } else {
         throw new ActionFailure(ERRORS.invalidValue);
       }
+      this.confirmLater();
     } catch (err) {
       // Put the real value back on the screen of the user.
-      this.gladys.forgetPublishedStates(ids.device);
-      await this.publishStates();
+      if (ids) {
+        this.gladys.forgetPublishedStates(ids.device);
+        await this.publishStates();
+      }
       throw err;
     }
+  }
+
+  /** Reads the base again a moment after a command: what it really applied. */
+  confirmLater() {
+    if (!this.timers) {
+      return;
+    }
+    clearTimeout(this.confirmTimer);
+    this.confirmTimer = setTimeout(() => {
+      this.confirmTimer = null;
+      this.track(this.refresh());
+    }, this.timings.confirmMs);
+    this.confirmTimer.unref?.();
   }
 
   freshArea(base, nr) {
@@ -585,8 +633,8 @@ export class Alpha2Hub {
    * setpoint of that mode is changed with it (T_HEAT_DAY…), so it stays; in
    * auto it holds until the next switch of the weekly program.
    */
-  async setTarget(nr, requested) {
-    const base = await this.freshBase();
+  async setTarget(nr, requested, { base: given, budgetMs } = {}) {
+    const base = given ?? (await this.freshBase());
     const area = this.freshArea(base, nr);
     const range = rangeOf(area);
     const value = Math.round(requested * 10) / 10;
@@ -594,14 +642,16 @@ export class Alpha2Hub {
       throw new ActionFailure(outOfRange(range.min, range.max));
     }
     if (area.adjustable === false) {
-      throw new ActionFailure(ERRORS.notAdjustable);
+      // Undocumented; neither Home Assistant nor the library looks at it: it
+      // may only lock the dial of the room unit.
+      logger.debug(`${roomLabel(area)}: T_TARGET_ADJUSTABLE is 0`);
     }
     const values = { T_TARGET: formatDecimal(value) };
     const field = this.modeField(base, area.mode);
     if (field) {
       values[field] = formatDecimal(value);
     }
-    await this.send(values, area);
+    await this.send(values, area, { budgetMs });
     area.target = value;
     if (field) {
       area[FIELD_KEYS[field]] = value;
@@ -620,10 +670,10 @@ export class Alpha2Hub {
     return null;
   }
 
-  async setMode(nr, mode, { base: given, publish = true } = {}) {
+  async setMode(nr, mode, { base: given, publish = true, budgetMs } = {}) {
     const base = given ?? (await this.freshBase());
     const area = this.freshArea(base, nr);
-    await this.send({ HEATAREA_MODE: String(mode) }, area);
+    await this.send({ HEATAREA_MODE: String(mode) }, area, { budgetMs });
     area.mode = mode;
     // The setpoint of the new mode, as the base applies it (Home Assistant).
     const field = this.modeField(base, mode);
@@ -645,14 +695,19 @@ export class Alpha2Hub {
     }
     const base = await this.freshBase();
     let count = 0;
-    for (const area of base.heatAreas) {
-      if (area.mode !== mode) {
-        await this.setMode(area.nr, mode, { base, publish: false });
+    try {
+      for (const area of base.heatAreas) {
+        if (area.mode !== mode) {
+          await this.setMode(area.nr, mode, { base, publish: false });
+        }
+        count += 1;
       }
-      count += 1;
+    } finally {
+      // The rooms already switched, even when a later one failed.
+      await this.publishStates();
+      this.requestWidgetRefresh();
+      this.confirmLater();
     }
-    await this.publishStates();
-    this.requestWidgetRefresh();
     return count;
   }
 

@@ -239,7 +239,6 @@ test('commands: refused while control is off, out of range, or the base gone', a
   ack = await world.fake.setValue(device, feature, 21);
   assert.equal(ack.success, false);
   assert.match(ack.error.fr, /ne répond pas/);
-  assert.equal(posts(), 0);
   // The real value is put back on the screen of the user.
   assert.equal(world.state(feature.external_id), 20.4);
 });
@@ -288,4 +287,75 @@ test('scene action "set_all_rooms_mode": every room in one step', async (t) => {
   const off = await world.fake.sceneAction('set_all_rooms_mode', { mode: 'auto' });
   assert.equal(off.success, false);
   assert.match(off.error.de, /Die Steuerung ist aus/);
+});
+
+test('commands: never sent after the 5 s Gladys waits, even behind a slow read', async (t) => {
+  const world = await createdWorld(t, { timings: { commandBudgetMs: 300 } });
+  const device = world.device(world.room(1).device);
+  world.base.delayMs = 400;
+  const read = world.hub.refresh();
+  const ack = await world.fake.setValue(
+    device,
+    { external_id: world.room(1).feature(ROOM_KEYS.TARGET) },
+    22,
+  );
+  await read;
+  assert.equal(ack.success, false);
+  assert.match(ack.error.en, /does not answer/);
+  world.base.delayMs = 0;
+  await world.hub.refresh();
+  assert.equal(world.base.requests.filter((request) => request.method === 'POST').length, 0);
+  assert.equal(world.base.value('T_TARGET', 1), '20.4');
+});
+
+test('commands: the value refused while control is off is put back on screen', async (t) => {
+  const world = await createdWorld(t, { config: { allow_control: false } });
+  const device = world.device(world.room(1).device);
+  const feature = world.room(1).feature(ROOM_KEYS.TARGET);
+  const before = world.fake.states.length;
+  const ack = await world.fake.setValue(device, { external_id: feature }, 25);
+  assert.equal(ack.success, false);
+  assert.ok(
+    world.fake.states
+      .slice(before)
+      .some((state) => state.device_feature_external_id === feature && state.state === 20.4),
+  );
+});
+
+test('reconnection: the connection status is sent again (Gladys keeps it in memory)', async (t) => {
+  const world = await createWorld({ base: null });
+  t.after(() => world.close());
+  const count = world.fake.connectionStatuses.length;
+  await world.hub.reconfigure(world.hub.config);
+  assert.equal(world.fake.connectionStatuses.length, count + 1);
+  assert.deepEqual(world.fake.connectionStatus, {
+    connected: false,
+    message: CONNECTION_TEXT.noHost,
+  });
+});
+
+test('configuration: a new address during a slow read of the old one is read at once', async (t) => {
+  const world = await createdWorld(t);
+  const other = await new FakeBase('one-room').start();
+  t.after(() => other.stop());
+  world.base.delayMs = 200;
+  const read = world.hub.refresh();
+  await world.fake.configUpdated({ host: other.address, language: 'en' });
+  await read;
+  assert.ok(other.requests.length > 0, 'the new base was read');
+  assert.equal(world.hub.base.id, 'Alpha2Test');
+});
+
+test('alarms: a weak battery losing the radio link is not fired again on its return', async (t) => {
+  const world = await createdWorld(t);
+  world.base.setIn('IODEVICE', 6, 'BATTERY', '1');
+  await world.hub.refresh();
+  world.base.setIn('IODEVICE', 6, 'IODEVICE_COMERROR', '1');
+  await world.hub.refresh();
+  world.base.setIn('IODEVICE', 6, 'IODEVICE_COMERROR', '0');
+  await world.hub.refresh();
+  assert.deepEqual(
+    world.fake.sceneEvents.map((event) => event.data.kind),
+    ['battery', 'room_unit'],
+  );
 });

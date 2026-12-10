@@ -152,13 +152,13 @@ export class Alpha2Client {
     return run;
   }
 
-  async request(path, init = {}) {
+  async request(path, init = {}, { attempts = 2, timeoutMs = this.timings.timeoutMs } = {}) {
     let lastError;
-    for (let attempt = 1; attempt <= 2; attempt += 1) {
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
       try {
         const response = await this.fetch(`${this.baseUrl}${path}`, {
           ...init,
-          signal: AbortSignal.timeout(this.timings.timeoutMs),
+          signal: AbortSignal.timeout(timeoutMs),
         });
         const text = await response.text();
         if (!response.ok) {
@@ -171,10 +171,10 @@ export class Alpha2Client {
             ? err
             : new Alpha2Unreachable(
                 err?.name === 'TimeoutError'
-                  ? `No answer within ${this.timings.timeoutMs} ms`
+                  ? `No answer within ${timeoutMs} ms`
                   : (err?.cause?.code ?? err?.message ?? String(err)),
               );
-        if (attempt === 1 && this.timings.retryDelayMs > 0) {
+        if (attempt < attempts && this.timings.retryDelayMs > 0) {
           await delay(this.timings.retryDelayMs);
         }
       }
@@ -189,26 +189,44 @@ export class Alpha2Client {
 
   /**
    * Sends changes to the base `baseId` (the <ID> of its static.xml).
+   * With `budgetMs`, the command is sent once, and never once that time has
+   * passed (waiting behind a read included): Gladys gives up on a command
+   * after 5 s, and a late command would change the heating behind its back.
    * @param {string} baseId
    * @param {string} command inner XML of <Device>, after <ID>
+   * @param {{ budgetMs?: number }} [options]
    */
-  send(baseId, command) {
+  send(baseId, command, { budgetMs } = {}) {
     const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<Devices><Device><ID>${escapeXml(
       baseId,
     )}</ID>${command}</Device></Devices>`;
-    return this.exclusive(() =>
-      this.request('/data/changes.xml', {
-        method: 'POST',
-        // The bytes and the content type the moehlenhoff-alpha2 library sends
-        // (aiohttp with a bytes body), proven on real bases.
-        headers: { 'Content-Type': 'application/octet-stream' },
-        body: Buffer.from(xml, 'utf8'),
-      }),
-    );
+    // Elapsed time only (monotonic), not the time of day.
+    const start = performance.now();
+    return this.exclusive(() => {
+      let limits;
+      if (budgetMs !== undefined) {
+        const remaining = Math.floor(budgetMs - (performance.now() - start));
+        if (remaining < 300) {
+          throw new Alpha2Unreachable('The base is busy: command not sent');
+        }
+        limits = { attempts: 1, timeoutMs: Math.min(remaining, this.timings.timeoutMs) };
+      }
+      return this.request(
+        '/data/changes.xml',
+        {
+          method: 'POST',
+          // The bytes and the content type the moehlenhoff-alpha2 library sends
+          // (aiohttp with a bytes body), proven on real bases.
+          headers: { 'Content-Type': 'application/octet-stream' },
+          body: Buffer.from(xml, 'utf8'),
+        },
+        limits,
+      );
+    });
   }
 
-  setHeatArea(baseId, nr, values) {
-    return this.send(baseId, heatAreaCommand(nr, values));
+  setHeatArea(baseId, nr, values, options) {
+    return this.send(baseId, heatAreaCommand(nr, values), options);
   }
 
   /** `local` is "YYYY-MM-DDTHH:MM:SS", the local time of the base. */

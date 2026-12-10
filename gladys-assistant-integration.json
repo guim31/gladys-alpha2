@@ -256,6 +256,12 @@
             "fr": "Pièce ou base",
             "de": "Raum oder Basis",
             "es": "Habitación o base"
+          },
+          "description": {
+            "en": "A room: the alarms of its room units. The base: its own alarms (error, not answering). Empty: all.",
+            "fr": "Une pièce : les alarmes de ses thermostats d'ambiance. La base : ses propres alarmes (erreur, injoignable). Vide : toutes.",
+            "de": "Ein Raum: die Alarme seiner Raumbediengeräte. Die Basis: ihre eigenen Alarme (Fehler, antwortet nicht). Leer: alle.",
+            "es": "Una habitación: las alarmas de sus unidades de ambiente. La base: sus propias alarmas (error, sin respuesta). Vacío: todas."
           }
         },
         {

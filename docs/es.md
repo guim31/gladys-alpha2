@@ -89,8 +89,9 @@ La integración añade sus propias tarjetas al editor de escenas (Gladys 5.1 o
 posterior), en la categoría **Integraciones**:
 
 - **Alarma de la base Alpha 2** (disparador): una nueva alarma, una vez por
-  alarma. Elija una habitación (o la base) y los tipos de alarma, o déjelos
-  vacíos para todos. Las acciones siguientes pueden usar
+  alarma. Elija una habitación (las alarmas de sus unidades de ambiente)
+  o la base (sus propias alarmas: error, sin respuesta) y los tipos de
+  alarma; déjelos vacíos para todos. Las acciones siguientes pueden usar
   `{{triggerEvent.data.message}}` (un mensaje listo),
   `{{triggerEvent.data.room}}` y `{{triggerEvent.data.kind}}` (`room_unit`,
   `battery`, `base_error`, `unreachable`). Las alarmas ya presentes al

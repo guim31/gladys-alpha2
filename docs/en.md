@@ -86,7 +86,8 @@ The integration adds its own cards to the scene editor (Gladys 5.1 or
 later), under the **Integrations** category:
 
 - **Alarm on the Alpha 2 base** (trigger): a new alarm, once per alarm. Pick
-  a room (or the base) and the kinds of alarms, or leave them empty for all.
+  a room (the alarms of its room units), or the base (its own alarms: error,
+  not answering), and the kinds of alarms; leave them empty for all.
   The following actions can use `{{triggerEvent.data.message}}` (a
   ready-made message), `{{triggerEvent.data.room}}` and
   `{{triggerEvent.data.kind}}` (`room_unit`, `battery`, `base_error`,

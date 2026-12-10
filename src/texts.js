@@ -78,12 +78,6 @@ export const ERRORS = {
     de: 'Die Alpha-2-Basis antwortet nicht. Versuche es gleich noch einmal.',
     es: 'La base Alpha 2 no responde. Vuelva a intentarlo en un momento.',
   },
-  notAdjustable: {
-    en: 'The setpoint of this room is locked on the base.',
-    fr: 'La consigne de cette pièce est verrouillée sur la base.',
-    de: 'Die Solltemperatur dieses Raums ist an der Basis gesperrt.',
-    es: 'La consigna de esta habitación está bloqueada en la base.',
-  },
   invalidValue: {
     en: 'Value not accepted.',
     fr: 'Valeur refusée.',

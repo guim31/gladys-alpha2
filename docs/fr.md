@@ -90,8 +90,9 @@ L'intégration ajoute ses propres cartes à l'éditeur de scènes (Gladys 5.1 ou
 plus récent), dans la catégorie **Intégrations** :
 
 - **Alarme de la base Alpha 2** (déclencheur) : une nouvelle alarme, une
-  fois par alarme. Choisissez une pièce (ou la base) et les types d'alarmes,
-  ou laissez vide pour tout. Les actions suivantes peuvent utiliser
+  fois par alarme. Choisissez une pièce (les alarmes de ses thermostats
+  d'ambiance) ou la base (ses propres alarmes : erreur, injoignable), et les
+  types d'alarmes ; laissez vide pour tout. Les actions suivantes peuvent utiliser
   `{{triggerEvent.data.message}}` (un message prêt à envoyer),
   `{{triggerEvent.data.room}}` et `{{triggerEvent.data.kind}}` (`room_unit`,
   `battery`, `base_error`, `unreachable`). Les alarmes déjà présentes au

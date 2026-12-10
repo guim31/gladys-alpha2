@@ -134,7 +134,8 @@ async function get(hub, { settings, language = 'en' }) {
         // The primary style does not show in dark mode (#3153): the icon says it.
         icon: current ? 'check-circle' : { 0: 'calendar', 1: 'sun', 2: 'moon' }[mode],
         style: 'secondary',
-        action: { key: `all_${MODE_KEYS[mode]}` },
+        // Every room of the house from one tap: the dashboard asks first.
+        action: { key: `all_${MODE_KEYS[mode]}`, confirm: true },
       });
     }
   }
