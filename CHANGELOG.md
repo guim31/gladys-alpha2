@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-10
+
 ### Added
 
 - First version: the Möhlenhoff Alpha 2 underfloor heating base, over its
@@ -29,4 +31,5 @@ the notes of the version's GitHub Release.
 - Nothing is changed on the heating unless "Allow Gladys to change the
   heating" is on. English, French, German and Spanish.
 
-[Unreleased]: https://github.com/guim31/gladys-alpha2/commits/main
+[Unreleased]: https://github.com/guim31/gladys-alpha2/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/guim31/gladys-alpha2/releases/tag/v1.0.0
